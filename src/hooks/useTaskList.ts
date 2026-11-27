@@ -18,15 +18,11 @@ const EMPTY_META: PageMeta = {
   hasNextPage: false,
   hasPreviousPage: false,
 };
-export function useTaskList(query: TaskListQuery) {
+export function useTaskList(query: TaskListQuery, accessToken: string | null) {
   const { page, limit, search, status: statusFilter, sortBy, order } = query;
   const [state, setState] = useState<TaskListState>({
     tasks: [],
-    meta: {
-      ...EMPTY_META,
-      page,
-      limit,
-    },
+    meta: { ...EMPTY_META, page, limit },
     status: "idle",
     errorMessage: "",
   });
@@ -35,6 +31,19 @@ export function useTaskList(query: TaskListQuery) {
     setReloadKey((current) => current + 1);
   }, []);
   useEffect(() => {
+    if (!accessToken) {
+      setState({
+        tasks: [],
+        meta: { ...EMPTY_META, page, limit },
+        status: "idle",
+        errorMessage: "",
+      });
+      return;
+    }
+
+    //codigo extra para evitar el error de tipo en la funcion listTasks, ya que accessToken es string | null y no se puede pasar null
+    const token = accessToken;
+
     const controller = new AbortController();
     async function load(): Promise<void> {
       setState((current) => ({
@@ -52,6 +61,8 @@ export function useTaskList(query: TaskListQuery) {
             sortBy,
             order,
           },
+          //error String | null no esta permitido, por eso se hace el if de arriba
+          token,
           controller.signal,
         );
         setState({
@@ -66,23 +77,23 @@ export function useTaskList(query: TaskListQuery) {
         }
         setState({
           tasks: [],
-          meta: {
-            ...EMPTY_META,
-            page,
-            limit,
-          },
+          meta: { ...EMPTY_META, page, limit },
           status: "error",
           errorMessage: getHttpErrorMessage(error),
         });
       }
     }
     void load();
-    return () => {
-      controller.abort();
-    };
-  }, [page, limit, search, statusFilter, sortBy, order, reloadKey]);
-  return {
-    ...state,
-    reload,
-  };
+    return () => controller.abort();
+  }, [
+    accessToken,
+    page,
+    limit,
+    search,
+    statusFilter,
+    sortBy,
+    order,
+    reloadKey,
+  ]);
+  return { ...state, reload };
 }

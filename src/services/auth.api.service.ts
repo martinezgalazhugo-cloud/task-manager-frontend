@@ -1,0 +1,41 @@
+/**
+Crear el servicio de autenticación
+Propósito. Concentrar las tres rutas de identidad.
+Registro y login son públicos. /auth/me recibe token porque valida una sesión existente.
+ */
+
+import type { ApiDataResponse } from "../models/api.types";
+import type {
+  LoginCredentials,
+  LoginData,
+  MeData,
+  RegisterCredentials,
+  RegisterData,
+} from "../models/auth.types";
+import { httpRequest } from "./http.service";
+export function registerUser(
+  credentials: RegisterCredentials,
+): Promise<ApiDataResponse<RegisterData>> {
+  return httpRequest<ApiDataResponse<RegisterData>>("/auth/register", {
+    method: "POST",
+    body: JSON.stringify(credentials),
+  });
+}
+export function loginUser(
+  credentials: LoginCredentials,
+): Promise<ApiDataResponse<LoginData>> {
+  return httpRequest<ApiDataResponse<LoginData>>("/auth/login", {
+    method: "POST",
+    body: JSON.stringify(credentials),
+  });
+}
+export function getAuthenticatedUser(
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<ApiDataResponse<MeData>> {
+  return httpRequest<ApiDataResponse<MeData>>(
+    "/auth/me",
+    { signal },
+    accessToken,
+  );
+}

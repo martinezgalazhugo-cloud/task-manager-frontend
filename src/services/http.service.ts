@@ -1,7 +1,16 @@
 //Reutilizar encabezados, JSON, response.ok, errores y respuestas sin cuerpo.
+/**
+Agregar Bearer y respuesta global ante 401
+Propósito. Reutilizar el cliente HTTP sin acoplarlo a componentes.
+
+• Authorization solo se agrega cuando el llamador entrega un token no vacío.
+• El manejador global se ejecuta ante 401 únicamente si la solicitud estaba autenticada.
+• Un 401 de credenciales incorrectas en login no dispara el cierre de una sesión existente.
+• El token nunca forma parte de HttpError ni de sus mensajes.
+ */
 
 import { API_URL } from "../config/env";
-import type { ApiErrorBody } from "../models/api.types.ts";
+import type { ApiErrorBody } from "../models/api.types";
 interface HttpErrorOptions {
   status: number;
   code: string;
@@ -9,6 +18,8 @@ interface HttpErrorOptions {
   requestId?: string;
   details?: unknown;
 }
+type UnauthorizedHandler = () => void;
+let unauthorizedHandler: UnauthorizedHandler | undefined;
 export class HttpError extends Error {
   readonly status: number;
   readonly code: string;
@@ -22,6 +33,16 @@ export class HttpError extends Error {
     this.requestId = options.requestId;
     this.details = options.details;
   }
+}
+export function setUnauthorizedHandler(
+  handler: UnauthorizedHandler,
+): () => void {
+  unauthorizedHandler = handler;
+  return () => {
+    if (unauthorizedHandler === handler) {
+      unauthorizedHandler = undefined;
+    }
+  };
 }
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -55,11 +76,15 @@ async function readPayload(response: Response): Promise<unknown> {
 export async function httpRequest<T>(
   path: string,
   options: RequestInit = {},
+  accessToken?: string,
 ): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set("Accept", "application/json");
   if (options.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
+  }
+  if (accessToken) {
+    headers.set("Authorization", `Bearer ${accessToken}`);
   }
   try {
     const response = await fetch(`${API_URL}${path}`, {
@@ -71,6 +96,9 @@ export async function httpRequest<T>(
     }
     const payload = await readPayload(response);
     if (!response.ok) {
+      if (response.status === 401 && accessToken) {
+        unauthorizedHandler?.();
+      }
       if (isApiErrorBody(payload)) {
         throw new HttpError({
           status: response.status,
