@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { API_URL } from "../config/env";
 import { httpRequest, setUnauthorizedHandler } from "../services/http.service";
 const fetchMock = vi.fn<typeof fetch>();
 describe("http.service", () => {
@@ -20,7 +21,7 @@ describe("http.service", () => {
     await httpRequest("/tasks", {}, "token-demo");
     const [url, init] = fetchMock.mock.calls[0];
     const headers = new Headers(init?.headers);
-    expect(url).toBe("/api/tasks");
+    expect(url).toBe(`${API_URL}/tasks`);
     expect(headers.get("Accept")).toBe("application/json");
     expect(headers.get("Authorization")).toBe("Bearer token-demo");
   });
